@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visor de riesgo por incendios | Santa Cruz, Bolivia</title>
+  <meta name="description" content="Visor web SIG que cruza focos de calor, recurrencia del fuego, población y vivienda (Censo 2024) para priorizar emergencias por incendios en los 56 municipios de Santa Cruz, Bolivia.">
+  <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/visor.css">
+</head>
+<body>
+  <a class="saltar" href="#panel">Ir al recorrido por los datos</a>
+
+  <!-- Íconos reutilizables -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-fuego" viewBox="0 0 24 24"><path d="M12.6 2.5c.5 2.6-.9 4-2.2 5.4-1.3 1.4-2.6 2.8-2.6 5.1 0 3 2.1 5.3 4.9 5.8-1.1-.8-1.7-1.9-1.7-3.1 0-2.2 1.9-3 2.5-5.3 1.4 1.1 2.2 2.5 2.2 4.3 0 1.7-.8 3-2.1 3.9 3-.3 5.3-2.8 5.3-5.9 0-4.9-4.4-6.9-6.3-10.2z" fill="currentColor"/></symbol>
+    <symbol id="i-personas" viewBox="0 0 24 24"><circle cx="9" cy="7.5" r="3.2" fill="currentColor"/><path d="M2.8 19.5c0-3.6 2.8-6.2 6.2-6.2s6.2 2.6 6.2 6.2z" fill="currentColor"/><circle cx="16.8" cy="8.6" r="2.6" fill="currentColor" opacity=".7"/><path d="M15.4 13.6c.5-.1 1-.2 1.5-.2 2.7 0 4.9 2.1 4.9 5v1.1h-5.1c0-2.4-.5-4.3-1.3-5.9z" fill="currentColor" opacity=".7"/></symbol>
+    <symbol id="i-vivienda" viewBox="0 0 24 24"><path d="M3 11.2 12 4l9 7.2v.9h-2.2V20H5.2v-7.9H3z" fill="currentColor"/><rect x="10" y="14" width="4" height="6" fill="#fff" opacity=".9"/></symbol>
+    <symbol id="i-descarga" viewBox="0 0 20 20"><path d="M10 3v9m0 0-3.5-3.5M10 12l3.5-3.5M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-sig" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-ant" viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-capas" viewBox="0 0 20 20"><path d="M10 2.5 2 6.6l8 4.1 8-4.1-8-4.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="m2 10 8 4.1 8-4.1M2 13.4l8 4.1 8-4.1" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></symbol>
+    <symbol id="i-word" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="#2B579A"/><path d="M6.8 8h1.7l1.3 5.6L11.3 8h1.4l1.5 5.6L15.5 8h1.7l-2.2 8h-1.5L12 10.6 10.5 16H9z" fill="#fff"/></symbol>
+    <symbol id="i-excel" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" fill="#1D6F42"/><path d="M8 8h2l2 3 2-3h2l-3 4 3 4h-2l-2-3-2 3H8l3-4z" fill="#fff"/></symbol>
+  </svg>
+
+  <header class="barra">
+    <div class="marca">
+      <img class="marca-icono" src="img/icono.svg" alt="" width="34" height="34">
+      <div>
+        <h1>Visor de riesgo por incendios</h1>
+        <p class="marca-sub">Santa Cruz, Bolivia. Priorización de emergencias en 56 municipios</p>
+      </div>
+    </div>
+    <div class="barra-acciones">
+      <label class="periodo">
+        <span>Focos de calor</span>
+        <select id="periodo" aria-label="Periodo de los focos de calor"></select>
+      </label>
+      <div class="menu-descarga">
+        <button type="button" class="boton boton-fuego" id="btn-descargar" aria-label="Descargar reporte" aria-haspopup="true" aria-expanded="false" aria-controls="menu-descarga">
+          <svg class="ico" aria-hidden="true"><use href="#i-descarga"/></svg><span class="txt-desc">Descargar<span class="txt-largo"> reporte</span></span>
+        </button>
+        <div class="menu" id="menu-descarga" role="menu" hidden>
+          <button type="button" role="menuitem" data-exportar="word"><svg class="ico-app" aria-hidden="true"><use href="#i-word"/></svg><span><strong>Reporte en Word</strong><small>Resumen, mapa, tabla de los 56 municipios y metodología</small></span></button>
+          <button type="button" role="menuitem" data-exportar="excel"><svg class="ico-app" aria-hidden="true"><use href="#i-excel"/></svg><span><strong>Datos en Excel</strong><small>Prioridades, focos por año y serie del departamento, listos para filtrar</small></span></button>
+        </div>
+      </div>
+      <button type="button" class="boton-sec" id="btn-guia" aria-label="¿Cómo funciona?"><span class="txt-largo">¿Cómo funciona?</span><span class="txt-corto" aria-hidden="true">?</span></button>
+    </div>
+  </header>
+
+  <main class="disposicion">
+    <aside class="panel" id="panel" aria-label="Recorrido por los datos">
+      <button type="button" class="asa" id="asa" aria-expanded="false" aria-controls="panel"><span class="asa-barra" aria-hidden="true"></span><span class="asa-texto">Abrir el recorrido</span></button>
+
+      <nav class="recorrido" aria-label="Pasos del recorrido">
+        <ol id="recorrido"></ol>
+      </nav>
+
+      <div class="cuerpo" id="cuerpo">
+      <!-- Paso 1: el fuego -->
+      <section class="paso" id="paso-1" aria-labelledby="paso-1-t">
+        <header class="paso-cabeza">
+          <p class="paso-num" style="--c:#C9472A">Paso 1 de 5</p>
+          <h2 id="paso-1-t" tabindex="-1">¿Dónde y cuándo hay fuego?</h2>
+          <p class="lede">Los satélites de la NASA detectan puntos de calor anormal en la superficie. Contamos cuántos cayeron en cada municipio y cuántas veces se repitieron año tras año.</p>
+        </header>
+        <div class="ver-como" data-paso="1"></div>
+        <dl class="cifras" id="cifras-1"></dl>
+        <div class="bloque">
+          <h3>Focos de calor por año en Santa Cruz</h3>
+          <p class="nota" id="nota-anual"></p>
+          <div class="grafico" id="graf-anual"></div>
+        </div>
+        <div class="bloque">
+          <h3>¿En qué meses aparece el fuego?</h3>
+          <p class="nota" id="nota-meses"></p>
+          <div class="grafico" id="graf-meses"></div>
+        </div>
+        <div class="bloque">
+          <h3 id="top-1-t">Los 5 municipios con más focos</h3>
+          <ol class="top" id="top-1" aria-labelledby="top-1-t"></ol>
+        </div>
+        <div class="aviso">
+          <h3>Un foco de calor no siempre es un incendio</h3>
+          <p>Puede ser un incendio forestal, una quema agrícola o un chaqueo. Pero muchos focos juntos, repetidos año tras año, sí señalan zonas donde el fuego es un problema persistente.</p>
+        </div>
+        <p class="puente" id="puente-1"></p>
+      </section>
+
+      <!-- Paso 2: las personas -->
+      <section class="paso" id="paso-2" aria-labelledby="paso-2-t" hidden>
+        <header class="paso-cabeza">
+          <p class="paso-num" style="--c:var(--c-personas)">Paso 2 de 5</p>
+          <h2 id="paso-2-t" tabindex="-1">¿Cuánta gente vive ahí?</h2>
+          <p class="lede">Un incendio es más grave donde vive más gente: hay más personas que evacuar y más expuestas al humo. Usamos la población del Censo 2024.</p>
+        </header>
+        <div class="ver-como" data-paso="2"></div>
+        <dl class="cifras" id="cifras-2"></dl>
+        <div class="bloque">
+          <h3 id="top-2-t">Los 5 municipios con más habitantes</h3>
+          <ol class="top" id="top-2" aria-labelledby="top-2-t"></ol>
+          <p class="nota" id="nota-log"></p>
+        </div>
+        <p class="puente" id="puente-2"></p>
+      </section>
+
+      <!-- Paso 3: la vivienda -->
+      <section class="paso" id="paso-3" aria-labelledby="paso-3-t" hidden>
+        <header class="paso-cabeza">
+          <p class="paso-num" style="--c:#8C6A2A">Paso 3 de 5</p>
+          <h2 id="paso-3-t" tabindex="-1">¿Qué tan frágiles son las casas?</h2>
+          <p class="lede">Una casa con techo, paredes o piso de materiales inadecuados se quema con más facilidad y protege menos del humo. El dato viene del Censo 2024, en el cálculo de necesidades básicas insatisfechas.</p>
+        </header>
+        <dl class="cifras" id="cifras-3"></dl>
+        <div class="bloque">
+          <h3 id="top-3-t">Los 5 municipios con más vivienda precaria</h3>
+          <ol class="top" id="top-3" aria-labelledby="top-3-t"></ol>
+        </div>
+        <p class="puente" id="puente-3"></p>
+      </section>
+
+      <!-- Paso 4: la prioridad -->
+      <section class="paso" id="paso-4" aria-labelledby="paso-4-t" hidden>
+        <header class="paso-cabeza">
+          <p class="paso-num" style="--c:var(--p-maxima)">Paso 4 de 5</p>
+          <h2 id="paso-4-t" tabindex="-1">¿Dónde actuar primero?</h2>
+          <p class="lede">Sumamos los tres pasos anteriores en un puntaje de 0 a 100 para cada municipio. Mientras más alto, más urgente es prepararse antes de la temporada de incendios.</p>
+        </header>
+        <div class="formula" id="formula" aria-label="Cómo se calcula la prioridad"></div>
+        <details class="ajustar">
+          <summary>Ajustar el peso de cada factor</summary>
+          <p class="nota">Si tu institución prioriza distinto, cambia los pesos: el mapa, la lista y los reportes se actualizan al instante.</p>
+          <div class="pesos" id="pesos"></div>
+          <button type="button" class="boton-sec" id="btn-pesos">Restablecer pesos</button>
+        </details>
+        <div class="alerta" id="alerta"></div>
+        <div class="filtros">
+          <label class="buscar">
+            <span class="sr">Buscar municipio</span>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <input type="search" id="buscar" placeholder="Buscar municipio o provincia" autocomplete="off">
+          </label>
+          <div class="filtros-fila">
+            <div class="chips" id="chips-clase" role="group" aria-label="Filtrar por prioridad"></div>
+            <label class="ordenar">
+              <span>Ordenar</span>
+              <select id="ordenar">
+                <option value="prioridad">por prioridad</option>
+                <option value="fuego">por fuego</option>
+                <option value="personas">por población</option>
+                <option value="vivienda">por vivienda precaria</option>
+                <option value="nombre">de la A a la Z</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <ol class="ranking" id="ranking" aria-label="Municipios ordenados"></ol>
+        <p class="vacio" id="vacio" hidden>Ningún municipio coincide con la búsqueda. Prueba con otro nombre o quita el filtro de prioridad.</p>
+      </section>
+
+      <!-- Paso 5: el reporte -->
+      <section class="paso" id="paso-5" aria-labelledby="paso-5-t" hidden>
+        <header class="paso-cabeza">
+          <p class="paso-num" style="--c:var(--tinta)">Paso 5 de 5</p>
+          <h2 id="paso-5-t" tabindex="-1">¿Cómo usar estos resultados?</h2>
+          <p class="lede">Descarga el reporte para tus informes o los datos para tus propios análisis. Todo sale con el periodo y los pesos que elegiste.</p>
+        </header>
+        <div class="descargas">
+          <button type="button" class="tarjeta-descarga" data-exportar="word"><svg class="ico-app" aria-hidden="true"><use href="#i-word"/></svg><span><strong>Reporte en Word</strong><small>Resumen, mapa, tabla de los 56 municipios y metodología. Listo para imprimir o adjuntar.</small></span></button>
+          <button type="button" class="tarjeta-descarga" data-exportar="excel"><svg class="ico-app" aria-hidden="true"><use href="#i-excel"/></svg><span><strong>Datos en Excel</strong><small>Prioridades, focos por año y serie del departamento, con filtros listos.</small></span></button>
+        </div>
+        <div class="bloque">
+          <h3>Ficha de un municipio</h3>
+          <p class="nota">Dos páginas con su puntaje, sus datos y las acciones sugeridas.</p>
+          <div class="ficha-elegir">
+            <label class="sr" for="elegir-mun">Municipio</label>
+            <select id="elegir-mun"></select>
+            <button type="button" class="boton-sec" id="btn-ver-ficha">Ver ficha</button>
+            <button type="button" class="boton" id="btn-bajar-ficha"><svg class="ico" aria-hidden="true"><use href="#i-descarga"/></svg>Descargar</button>
+          </div>
+        </div>
+        <div class="bloque">
+          <h3>Qué hacer según el nivel</h3>
+          <div class="niveles-acciones" id="niveles"></div>
+        </div>
+        <div class="bloque">
+          <h3>Cómo se hizo</h3>
+          <details class="plegable">
+            <summary>El cálculo del puntaje</summary>
+            <ul class="factores">
+              <li><svg class="ico-f fuego" aria-hidden="true"><use href="#i-fuego"/></svg><div><strong>Fuego</strong>Cantidad de focos de calor del periodo elegido (70%) y porcentaje del territorio donde el fuego se repitió en 3 o más de los últimos 10 años (30%).</div></li>
+              <li><svg class="ico-f personas" aria-hidden="true"><use href="#i-personas"/></svg><div><strong>Personas</strong>Población total del municipio según el Censo 2024.</div></li>
+              <li><svg class="ico-f vivienda" aria-hidden="true"><use href="#i-vivienda"/></svg><div><strong>Vivienda</strong>Porcentaje de personas que viven en viviendas con materiales inadecuados en techo, paredes o piso (componente del NBI, Censo 2024).</div></li>
+            </ul>
+            <p class="nota">Los focos y la población se comparan en escala logarítmica para que un municipio con miles de focos o un millón de habitantes no aplaste a todos los demás.</p>
+          </details>
+          <details class="plegable">
+            <summary>Fuentes de datos</summary>
+            <ul class="fuentes">
+              <li><strong>Focos de calor 2015–2025:</strong> NASA FIRMS, sensor MODIS (Colección 6.1), archivo anual de Bolivia. Se usaron detecciones de vegetación con confianza de 30% o más. <a href="https://firms.modaps.eosdis.nasa.gov/country/" target="_blank" rel="noopener">firms.modaps.eosdis.nasa.gov</a></li>
+              <li><strong>Población 2012 y 2024:</strong> INE, Censo de Población y Vivienda 2024, tabulados por municipio. <a href="https://cpv2024.ine.gob.bo/" target="_blank" rel="noopener">cpv2024.ine.gob.bo</a></li>
+              <li><strong>Vivienda y pobreza:</strong> INE, Censo 2024, componentes del índice de Necesidades Básicas Insatisfechas (NBI) por municipio.</li>
+              <li><strong>Límites municipales:</strong> geoBoundaries (ADM3 de Bolivia), simplificados para la web. <a href="https://www.geoboundaries.org/" target="_blank" rel="noopener">geoboundaries.org</a></li>
+              <li><strong>Mapa base:</strong> Esri (gris claro, satélite y relieve), con datos de OpenStreetMap.</li>
+            </ul>
+          </details>
+          <details class="plegable">
+            <summary>Límites del análisis</summary>
+            <ul class="limites">
+              <li>La frecuencia de quema se estima con la repetición de focos de calor en celdas de cerca de 1 km. Para un análisis oficial conviene validarla con áreas quemadas (MODIS MCD64A1) en ArcMap.</li>
+              <li>Los límites municipales son aproximados y pueden diferir de los límites oficiales.</li>
+              <li>El índice orienta la planificación; no reemplaza las alertas oficiales del SENAMHI, Defensa Civil ni el reporte diario de incendios activos.</li>
+            </ul>
+          </details>
+        </div>
+      </section>
+
+      <section class="ficha" id="ficha" hidden aria-live="polite"></section>
+      </div>
+
+      <div class="navegar" id="navegar"></div>
+    </aside>
+    <button type="button" class="plegar" id="btn-plegar" aria-label="Ocultar el panel" title="Ocultar el panel"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+
+    <div class="mapa-zona">
+      <div id="mapa" role="region" aria-label="Mapa de municipios de Santa Cruz"></div>
+      <button type="button" class="flotante mostrar-panel" id="btn-mostrar-panel" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Mostrar el recorrido</button>
+
+      <div class="flotante capas" id="capas">
+        <button type="button" class="capas-boton" id="capas-boton" aria-label="Capas y fondo del mapa" aria-expanded="false" aria-controls="capas-lista">
+          <svg class="ico" aria-hidden="true"><use href="#i-capas"/></svg><span class="txt-capas">Capas y fondo</span>
+        </button>
+        <div class="capas-lista" id="capas-lista"></div>
+      </div>
+
+      <div class="flotante leyenda" id="leyenda" aria-live="polite"></div>
+      <div class="aviso-carga" id="aviso-carga" role="status" hidden></div>
+    </div>
+  </main>
+
+  <div class="portada" id="guia" role="dialog" aria-modal="true" aria-labelledby="guia-titulo" hidden>
+    <div class="portada-caja">
+      <p class="portada-sup">Santa Cruz, Bolivia</p>
+      <h2 id="guia-titulo">¿Qué municipios atender primero cuando llega la temporada de incendios?</h2>
+      <p class="portada-lede">Este visor reúne datos satelitales y del Censo 2024 para ordenar los 56 municipios del departamento según su prioridad. Está pensado para las Unidades de Gestión de Riesgos, el COED, Defensa Civil y los bomberos forestales.</p>
+      <p class="portada-guia">Te lo mostramos en cinco pasos. En cada uno, el mapa cambia para enseñar un solo dato:</p>
+      <ol class="pasos" id="portada-pasos"></ol>
+      <div class="portada-botones">
+        <button type="button" class="boton boton-grande" id="guia-cerrar">Empezar por el paso 1</button>
+        <button type="button" class="boton-sec boton-grande" id="guia-directo">Ir directo a las prioridades</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><p class="sin-js">Este visor necesita JavaScript activado para mostrar el mapa.</p></noscript>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/leaflet/leaflet-heat.js"></script>
+  <script src="data/datos.js"></script>
+  <script src="js/visor.js"></script>
+  <script src="js/reportes.js"></script>
+</body>
+</html>
